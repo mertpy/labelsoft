@@ -10,9 +10,15 @@ class _EnterDefaultMixin:
         self.ok_btn.setAutoDefault(True)
         self.ok_btn.setDefault(True)
         self.name_input.installEventFilter(self)
+        self.combo.installEventFilter(self)
         self.combo.setFocus()
 
     def eventFilter(self, obj, event):
+        # Sınıf listesi odaktayken Space da Enter gibi "Tamam" işlevi görür
+        if (obj is self.combo and event.type() == QEvent.KeyPress
+                and event.key() == Qt.Key_Space):
+            self.ok_btn.click()
+            return True
         if (obj is self.name_input and event.type() == QEvent.KeyPress
                 and event.key() in (Qt.Key_Return, Qt.Key_Enter)
                 and self.name_input.text().strip()):
