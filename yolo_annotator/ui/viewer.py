@@ -1,7 +1,7 @@
 import math
 from PyQt5.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QMessageBox
 from PyQt5.QtCore import Qt, QRectF, QPointF
-from PyQt5.QtGui import QPainter, QPen, QBrush, QPolygonF
+from PyQt5.QtGui import QPainter, QPen, QBrush, QPolygonF, QImage, QPixmap
 
 from ..models.polygon_item import PolygonAnnotation
 from ..models.box_item import BoxAnnotation
@@ -21,6 +21,8 @@ class Viewer(QGraphicsView):
         
         self.mode = 'draw'  # 'draw', 'draw_box' veya 'edit'
         self.pixmap_item = None
+        self.original_pixmap = None
+        self.green_filter_on = False
         self.img_width = 0
         self.img_height = 0
         
@@ -96,6 +98,9 @@ class Viewer(QGraphicsView):
         self.crosshair_v.hide()
         self.crosshair_h.hide()
         
+        # Orijinal görüntü her zaman korunur; filtre sadece ekranda gösterilir
+        self.original_pixmap = pixmap
+        self.green_filter_on = False
         self.pixmap_item = QGraphicsPixmapItem(pixmap)
         self.pixmap_item.setZValue(-1)
         self.scene.addItem(self.pixmap_item)
@@ -104,6 +109,41 @@ class Viewer(QGraphicsView):
         self.img_height = pixmap.height()
         self.scene.setSceneRect(QRectF(pixmap.rect()))
         self.cancel_drawing()
+
+    @staticmethod
+    def _make_green_only(pixmap):
+        """Yeşil olmayan pikselleri siyaha çeviren, sadece gösterim amaçlı kopya üretir."""
+        import numpy as np
+        img = pixmap.toImage().convertToFormat(QImage.Format_RGB32)
+        w, h = img.width(), img.height()
+        bpl = img.bytesPerLine()
+        ptr = img.constBits()
+        ptr.setsize(h * bpl)
+        arr = np.frombuffer(ptr, np.uint8).reshape(h, bpl // 4, 4)[:, :w, :].copy()
+        b = arr[:, :, 0].astype(np.int16)
+        g = arr[:, :, 1].astype(np.int16)
+        r = arr[:, :, 2].astype(np.int16)
+        # Yeşil baskın kanal ve yeterince doygun olmalı
+        mask = (g > r + 8) & (g > b + 8) & ((g - np.minimum(r, b)) >= 20)
+        arr[~mask, 0:3] = 0
+        arr = np.ascontiguousarray(arr)
+        out = QImage(arr.data, w, h, w * 4, QImage.Format_RGB32).copy()
+        return QPixmap.fromImage(out)
+
+    def set_green_filter(self, enabled):
+        """Yeşil filtreyi aç/kapat. Dosyaya ve etiketlere dokunmaz. Başarılıysa True döner."""
+        if not self.pixmap_item:
+            return False
+        if enabled:
+            try:
+                self.pixmap_item.setPixmap(self._make_green_only(self.original_pixmap))
+            except ImportError:
+                QMessageBox.warning(self, "Hata", "Yeşil filtre için numpy gerekli:\npip install numpy")
+                return False
+        else:
+            self.pixmap_item.setPixmap(self.original_pixmap)
+        self.green_filter_on = enabled
+        return True
 
     def wheelEvent(self, event):
         if not self.pixmap_item: return

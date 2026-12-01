@@ -20,6 +20,8 @@ A lightweight, fast, and feature-rich Python annotation tool built with PyQt5. T
 - **Real-World Dimension Calculator:** 
   - Open the **⚙️ Kamera Ayarları (Camera Settings)** from the toolbar to input your camera's Height, FOV, and Resolution. 
   - The status bar at the bottom will **live-calculate** the real-world dimensions (in cm) and pixel size (in px) of your shape while you are drawing or selecting it!
+- **Green Filter (G):** Toggle the **🌿 Yeşil Filtre** button (or press `G`) to turn every non-green pixel black so green plants stand out. It is a display-only effect: the image file and annotations are never modified. The filter is always off when you open or switch to an image. Requires `numpy`.
+- **Class Dialog Shortcuts:** In the class selection dialogs, `Space` confirms just like `Enter` while the class list is focused (in the new-class name box, `Space` still types a space).
 - **Crosshair Guides:** Full-screen vertical and horizontal crosshairs that follow your mouse cursor to help with precise point alignment.
 - **Auto-Fit & Easy Navigation:** Every new image automatically scales to fit your screen perfectly. Easily pan around large images using convenient scroll shortcuts. Navigate seamlessly with `A` (Prev) and `D` (Next) keys.
 - **Undo Support:** Press `Ctrl+Z` to undo the last drawn point while creating a polygon (or cancel a bounding box you are still drawing). Otherwise it reverts your last annotation action on the current image: drawing, moving, resizing, class change, delete or paste (up to 100 steps).
@@ -28,10 +30,10 @@ A lightweight, fast, and feature-rich Python annotation tool built with PyQt5. T
 
 ## 🚀 Prerequisites
 
-Make sure you have Python 3 installed. The only requirement is `PyQt5`.
+Make sure you have Python 3 installed. Requirements are `PyQt5` and `numpy` (listed in `requirements.txt`; numpy is only used by the green filter).
 
 ```bash
-pip install PyQt5
+pip install -r requirements.txt
 ```
 
 ## 🛠️ Usage
@@ -58,6 +60,8 @@ pip install PyQt5
 | `W` | Switch to Polygon Draw Mode |
 | `B` | Switch to Bounding Box Draw Mode |
 | `E` | Switch to Edit Mode |
+| `G` | Toggle Green Filter (view only, resets on image change) |
+| `Space` / `Enter` | Confirm in the class selection dialog |
 | `A` | Previous Image |
 | `D` | Next Image |
 | `Ctrl + Z` | Undo the last point while drawing; otherwise undo the last annotation action |

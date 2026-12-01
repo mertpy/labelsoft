@@ -98,6 +98,12 @@ class MainWindow(QMainWindow):
         btn_fit.triggered.connect(self.fit_window)
         toolbar.addAction(btn_fit)
         
+        self.btn_green = QAction("🌿 Yeşil Filtre (G)", self)
+        self.btn_green.setShortcut("G")
+        self.btn_green.setCheckable(True)
+        self.btn_green.triggered.connect(self.toggle_green_filter)
+        toolbar.addAction(self.btn_green)
+        
         toolbar.addSeparator()
         
         btn_del_img = QAction("🗑️ Fotoğrafı Sil", self)
@@ -116,6 +122,10 @@ class MainWindow(QMainWindow):
         self.btn_update.triggered.connect(self.start_update)
         toolbar.addAction(self.btn_update)
         
+    def toggle_green_filter(self, checked):
+        if not self.viewer.set_green_filter(checked):
+            self.btn_green.setChecked(False)
+
     def start_update(self):
         reply = QMessageBox.question(
             self, 'Güncelleme',
@@ -300,6 +310,7 @@ class MainWindow(QMainWindow):
             return
             
         self.viewer.set_image(pixmap)
+        self.btn_green.setChecked(False)  # Her yeni fotoğrafta filtre kapalı başlar
         self.load_labels()
         self.undo_stack = []
         self.record_state()
