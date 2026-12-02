@@ -2,11 +2,11 @@ import math
 import os
 import json
 from PyQt5.QtWidgets import QMainWindow, QToolBar, QAction, QFileDialog, QMessageBox, QDialog, QStatusBar, QApplication
-from PyQt5.QtCore import Qt, QPointF, QRectF, QTimer
+from PyQt5.QtCore import Qt, QPointF, QRectF, QTimer, QSettings
 from PyQt5.QtGui import QPixmap, QPolygonF, QPen
 
 from .viewer import Viewer
-from .dialogs import ClassSelectionDialog, ClassChangeDialog, CameraSettingsDialog
+from .dialogs import ClassSelectionDialog, ClassChangeDialog, CameraSettingsDialog, GreenFilterDialog
 from ..models.polygon_item import PolygonAnnotation
 from ..models.box_item import BoxAnnotation
 from ..utils.file_io import scan_classes_from_jsons
@@ -49,6 +49,7 @@ class MainWindow(QMainWindow):
         self.status_bar.showMessage("Çizim bekleniyor...")
         
         self.init_toolbar()
+        self.load_green_params()
         self.set_mode('draw_box')
         
     def init_toolbar(self):
@@ -104,6 +105,10 @@ class MainWindow(QMainWindow):
         self.btn_green.triggered.connect(self.toggle_green_filter)
         toolbar.addAction(self.btn_green)
         
+        btn_green_cfg = QAction("🎚️ Yeşil Ayar", self)
+        btn_green_cfg.triggered.connect(self.open_green_settings)
+        toolbar.addAction(btn_green_cfg)
+        
         toolbar.addSeparator()
         
         btn_del_img = QAction("🗑️ Fotoğrafı Sil", self)
@@ -122,6 +127,25 @@ class MainWindow(QMainWindow):
         self.btn_update.triggered.connect(self.start_update)
         toolbar.addAction(self.btn_update)
         
+    def load_green_params(self):
+        params = dict(Viewer.DEFAULT_GREEN_PARAMS)
+        s = QSettings("Labelsoft", "Labelsoft")
+        for k in params:
+            try:
+                params[k] = int(s.value("green/" + k, params[k]))
+            except (TypeError, ValueError):
+                pass
+        self.viewer.green_params = params
+
+    def open_green_settings(self):
+        dlg = GreenFilterDialog(self.viewer.green_params, Viewer.DEFAULT_GREEN_PARAMS, self)
+        if dlg.exec_() == QDialog.Accepted:
+            params = dlg.get_params()
+            s = QSettings("Labelsoft", "Labelsoft")
+            for k, v in params.items():
+                s.setValue("green/" + k, v)
+            self.viewer.set_green_params(params)
+
     def toggle_green_filter(self, checked):
         if not self.viewer.set_green_filter(checked):
             self.btn_green.setChecked(False)

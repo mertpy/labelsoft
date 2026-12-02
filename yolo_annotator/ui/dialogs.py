@@ -1,4 +1,4 @@
-from PyQt5.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QComboBox, QLabel, QPushButton, QLineEdit, QMessageBox
+from PyQt5.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QComboBox, QLabel, QPushButton, QLineEdit, QMessageBox, QSpinBox
 from PyQt5.QtCore import Qt, QEvent
 
 class _EnterDefaultMixin:
@@ -176,6 +176,56 @@ class ClassChangeDialog(_EnterDefaultMixin, QDialog):
         if self.combo.count() == 0:
             return None
         return self.combo.currentData()
+
+class GreenFilterDialog(QDialog):
+    """Yeşil filtre aralığını (HSV) ayarlama penceresi."""
+    SPECS = [
+        ("Ton alt sınır (°, 0-360):", 'hue_min', 360),
+        ("Ton üst sınır (°, 0-360):", 'hue_max', 360),
+        ("Min. doygunluk (%):", 'sat_min', 100),
+        ("Min. parlaklık (%) - düşük = koyu yeşiller görünür:", 'val_min', 100),
+    ]
+
+    def __init__(self, params, defaults, parent=None):
+        super().__init__(parent)
+        self.defaults = defaults
+        self.setWindowTitle("Yeşil Filtre Ayarları")
+        layout = QVBoxLayout()
+        self.spins = {}
+        for label, key, mx in self.SPECS:
+            row = QHBoxLayout()
+            row.addWidget(QLabel(label))
+            spin = QSpinBox()
+            spin.setRange(0, mx)
+            spin.setValue(int(params[key]))
+            row.addWidget(spin)
+            self.spins[key] = spin
+            layout.addLayout(row)
+
+        btns = QHBoxLayout()
+        reset_btn = QPushButton("Varsayılana Dön")
+        reset_btn.setAutoDefault(False)
+        reset_btn.clicked.connect(self.reset_defaults)
+        ok_btn = QPushButton("Kaydet")
+        ok_btn.clicked.connect(self.accept)
+        cancel_btn = QPushButton("İptal")
+        cancel_btn.clicked.connect(self.reject)
+        btns.addWidget(reset_btn)
+        btns.addWidget(ok_btn)
+        btns.addWidget(cancel_btn)
+        layout.addLayout(btns)
+        self.setLayout(layout)
+
+    def reset_defaults(self):
+        for key, spin in self.spins.items():
+            spin.setValue(int(self.defaults[key]))
+
+    def get_params(self):
+        p = {k: s.value() for k, s in self.spins.items()}
+        if p['hue_min'] > p['hue_max']:
+            p['hue_min'], p['hue_max'] = p['hue_max'], p['hue_min']
+        return p
+
 
 class CameraSettingsDialog(QDialog):
     def __init__(self, current_settings, parent=None):

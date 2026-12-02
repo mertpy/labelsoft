@@ -23,6 +23,7 @@ class Viewer(QGraphicsView):
         self.pixmap_item = None
         self.original_pixmap = None
         self.green_filter_on = False
+        self.green_params = dict(self.DEFAULT_GREEN_PARAMS)
         self.img_width = 0
         self.img_height = 0
         
@@ -110,9 +111,12 @@ class Viewer(QGraphicsView):
         self.scene.setSceneRect(QRectF(pixmap.rect()))
         self.cancel_drawing()
 
+    DEFAULT_GREEN_PARAMS = {'hue_min': 40, 'hue_max': 180, 'sat_min': 15, 'val_min': 8}
+
     @staticmethod
-    def _make_green_only(pixmap):
-        """Yeşil olmayan pikselleri siyaha çeviren, sadece gösterim amaçlı kopya üretir."""
+    def _make_green_only(pixmap, params):
+        """Yeşil olmayan pikselleri siyaha çeviren, sadece gösterim amaçlı kopya üretir.
+        HSV aralığı: ton (derece 0-360), doygunluk ve parlaklık (yüzde 0-100)."""
         import numpy as np
         img = pixmap.toImage().convertToFormat(QImage.Format_RGB32)
         w, h = img.width(), img.height()
@@ -120,15 +124,28 @@ class Viewer(QGraphicsView):
         ptr = img.constBits()
         ptr.setsize(h * bpl)
         arr = np.frombuffer(ptr, np.uint8).reshape(h, bpl // 4, 4)[:, :w, :].copy()
-        b = arr[:, :, 0].astype(np.int16)
-        g = arr[:, :, 1].astype(np.int16)
-        r = arr[:, :, 2].astype(np.int16)
-        # Yeşil baskın kanal ve yeterince doygun olmalı
-        mask = (g > r + 8) & (g > b + 8) & ((g - np.minimum(r, b)) >= 20)
+        b = arr[:, :, 0].astype(np.float32)
+        g = arr[:, :, 1].astype(np.float32)
+        r = arr[:, :, 2].astype(np.float32)
+        mx = np.maximum(np.maximum(r, g), b)
+        mn = np.minimum(np.minimum(r, g), b)
+        delta = mx - mn
+        safe = np.where(delta == 0, 1, delta)
+        hue = np.where(mx == r, ((g - b) / safe) % 6,
+              np.where(mx == g, (b - r) / safe + 2, (r - g) / safe + 4)) * 60
+        sat = np.where(mx == 0, 0, delta / np.where(mx == 0, 1, mx)) * 100
+        val = mx / 255 * 100
+        mask = ((delta > 0) & (hue >= params['hue_min']) & (hue <= params['hue_max'])
+                & (sat >= params['sat_min']) & (val >= params['val_min']))
         arr[~mask, 0:3] = 0
         arr = np.ascontiguousarray(arr)
         out = QImage(arr.data, w, h, w * 4, QImage.Format_RGB32).copy()
         return QPixmap.fromImage(out)
+
+    def set_green_params(self, params):
+        self.green_params = dict(params)
+        if self.green_filter_on:
+            self.set_green_filter(True)
 
     def set_green_filter(self, enabled):
         """Yeşil filtreyi aç/kapat. Dosyaya ve etiketlere dokunmaz. Başarılıysa True döner."""
@@ -136,7 +153,7 @@ class Viewer(QGraphicsView):
             return False
         if enabled:
             try:
-                self.pixmap_item.setPixmap(self._make_green_only(self.original_pixmap))
+                self.pixmap_item.setPixmap(self._make_green_only(self.original_pixmap, self.green_params))
             except ImportError:
                 QMessageBox.warning(self, "Hata", "Yeşil filtre için numpy gerekli:\npip install numpy")
                 return False
